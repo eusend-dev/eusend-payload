@@ -17,6 +17,12 @@ export type EusendAdapterArgs = {
   /** Override the API host. Only useful against a staging deployment. */
   baseUrl?: string
   /**
+   * How many times a failed send is retried. Default 2; 0 turns retries off. A rate limit, a
+   * network failure or a 5xx is retried, and each send carries an idempotency key, so a retry
+   * is never delivered twice.
+   */
+  maxRetries?: number
+  /**
    * Send every message to this address instead of its real recipients. Useful on a staging
    * environment. `cc` and `bcc` are dropped along with the real `to` — copying the customer
    * on a message that was redirected away from them defeats the point.
@@ -38,10 +44,10 @@ type EusendEmailAdapter = EmailAdapter<SendEmailResponse>
  * SMTP, so it works on serverless the way `@payloadcms/email-nodemailer` does not.
  */
 export const eusendAdapter = (args: EusendAdapterArgs): EusendEmailAdapter => {
-  const { apiKey, baseUrl, defaultFromAddress, defaultFromName } = args
+  const { apiKey, baseUrl, defaultFromAddress, defaultFromName, maxRetries } = args
 
   const adapter: EusendEmailAdapter = () => {
-    const client = new Eusend(apiKey, baseUrl ? { baseUrl } : undefined)
+    const client = new Eusend(apiKey, { baseUrl, maxRetries })
 
     return {
       name: 'eusend',

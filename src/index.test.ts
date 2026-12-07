@@ -258,3 +258,48 @@ describe('failures', () => {
     await expect(promise).rejects.toMatchObject({ status: 403 })
   })
 })
+
+describe('retries', () => {
+  const failThenSucceed = (calls: { count: number; keys: (string | null)[] }) =>
+    (async (_url: string, init: RequestInit) => {
+      calls.count++
+      calls.keys.push(new Headers(init.headers).get('Idempotency-Key'))
+      if (calls.count === 1) {
+        return new Response(
+          JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'boom' } }),
+          {
+            status: 503,
+            headers: { 'content-type': 'application/json' },
+          },
+        )
+      }
+      return new Response(JSON.stringify({ id: 'email_1' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    }) as typeof fetch
+
+  test('retries a 5xx with the same idempotency key', async () => {
+    const calls = { count: 0, keys: [] as (string | null)[] }
+    globalThis.fetch = failThenSucceed(calls)
+
+    const adapter = eusendAdapter(ARGS)({ payload: {} as Payload })
+    await adapter.sendEmail({ to: 'user@example.com', subject: 'Hi', html: '<p>Hi</p>' })
+
+    expect(calls.count).toBe(2)
+    expect(calls.keys[0]).toBeTruthy()
+    expect(calls.keys[1]).toBe(calls.keys[0])
+  })
+
+  test('maxRetries: 0 turns retries off', async () => {
+    const calls = { count: 0, keys: [] as (string | null)[] }
+    globalThis.fetch = failThenSucceed(calls)
+
+    const adapter = eusendAdapter({ ...ARGS, maxRetries: 0 })({ payload: {} as Payload })
+
+    await expect(
+      adapter.sendEmail({ to: 'user@example.com', subject: 'Hi', html: '<p>Hi</p>' }),
+    ).rejects.toThrow()
+    expect(calls.count).toBe(1)
+  })
+})

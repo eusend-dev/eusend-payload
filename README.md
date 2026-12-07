@@ -36,6 +36,7 @@ Every email Payload sends — verification, password reset, and anything you sen
 | `overrideRecipientAddress`   | no       | Redirect every message to one address. `cc` and `bcc` are dropped with the real recipients.     |
 | `tags`                       | no       | Tags added to every send, e.g. `{ source: 'payload' }`. They filter the log and reach webhooks. |
 | `trackOpens` / `trackClicks` | no       | Per-adapter tracking overrides. Defaults to whatever the account is configured for.             |
+| `maxRetries`                 | no       | Retries for a rate-limited, 5xx or network-failed send. Default 2, `0` turns them off.          |
 | `baseUrl`                    | no       | Override the API host. Only useful against a staging deployment.                                |
 
 ## Attachments
